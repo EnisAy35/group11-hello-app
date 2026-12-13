@@ -1,0 +1,53 @@
+name: Build and deploy container to Azure App Service
+
+# Feature Based workflow: work happens on feature/* branches and is merged
+# into main through pull requests. Every merge into main builds and deploys.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  REGISTRY: acrgroup11uae.azurecr.io
+  IMAGE_NAME: group11-hello-app
+  WEBAPP_NAME: app-group11-final
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # 1. Azure login using AZURE_CREDENTIALS
+      - name: Azure login
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      # 2. Authenticate with ACR using REGISTRY_USERNAME and REGISTRY_PASSWORD
+      - name: Log in to Azure Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ secrets.REGISTRY_USERNAME }}
+          password: ${{ secrets.REGISTRY_PASSWORD }}
+
+      # 3. Build & push the image to ACR
+      - name: Build and push image
+        run: |
+          docker build -t $REGISTRY/$IMAGE_NAME:${{ github.sha }} -t $REGISTRY/$IMAGE_NAME:latest .
+          docker push $REGISTRY/$IMAGE_NAME:${{ github.sha }}
+          docker push $REGISTRY/$IMAGE_NAME:latest
+
+      # 4. Deploy the new image to App Service
+      #    (App Service pulls it from ACR with its user-assigned identity)
+      - name: Deploy to App Service
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ env.WEBAPP_NAME }}
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+
+      - name: Azure logout
+        if: always()
+        run: az logout
