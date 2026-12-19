@@ -8,9 +8,9 @@ on:
   workflow_dispatch:
 
 env:
-  REGISTRY: acrgroup11uae.azurecr.io
+  REGISTRY: acrg11enis.azurecr.io
   IMAGE_NAME: group11-hello-app
-  WEBAPP_NAME: app-group11-final
+  WEBAPP_NAME: app-g11-final-enis
 
 jobs:
   build-and-deploy:
